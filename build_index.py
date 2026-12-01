@@ -1,6 +1,7 @@
 """
 build_index.py - builds the small product index that the LCM 4x4 shop pages read.
 (14 Oct 2026: also carries "Engine:" tags as "en" for the Land Rover model -> version -> engine filter.)
+(1 Dec 2026: also carries every SKU and part number (MPN) as "k", so the shop Search box finds part numbers.)
 
 Reads the public store list (https://lcm4x4.co.uk/store?format=json, all pages) and writes
 site/index.json with just what the shop grid and filters need. No keys or passwords: it only
@@ -22,6 +23,34 @@ MAX_DROP = 0.2            # or one more than 20% smaller than the last published
 UNIVERSAL_MODELS = 20     # tagged for this many models or more = fits any vehicle
 TAG_PREFIXES = ("Manufacturer", "Model", "Brand", "Axle", "Voltage", "Engine")
 IMG_PREFIX = "https://images.squarespace-cdn.com/content/v1/5ec6ca0fdd424c12b47a2bd3/"
+# Our own supplier prefixes on SKUs (DDS-LR84, OZP-SBR-12KKITU1, RA_BCDC1225D, LOF-LOF-AVM451 ...).
+# The part number customers type is the SKU with these taken off, so both are searchable.
+SKU_PREFIXES = ("DDS", "LOF", "OZP", "SBR", "PED", "RA", "FGS", "LCM", "OLIGHT")
+
+
+def part_codes(variants):
+    """Every SKU, SKU without our supplier prefix, and MPN of a product, as one search string."""
+    out, seen = [], set()
+
+    def add(code):
+        code = (code or "").strip()
+        if len(code) >= 2 and code.lower() not in seen:
+            seen.add(code.lower())
+            out.append(code)
+
+    for v in variants:
+        sku = str(v.get("sku") or "")
+        add(sku)
+        bare = sku
+        while True:
+            head, sep, rest = bare.partition("-") if "-" in bare[:7] else bare.partition("_")
+            if sep and head.upper() in SKU_PREFIXES and rest:
+                bare = rest
+            else:
+                break
+        add(bare)
+        add(str(v.get("mpn") or ""))
+    return " ".join(out)
 
 
 def get(url, tries=4):
@@ -90,6 +119,9 @@ def item_row(it, order):
         row["ft"] = 1                                # homepage Featured card and row
     if "New In" in plain_tags:
         row["nw"] = 1                                # homepage New In row
+    codes = part_codes(vs)
+    if codes:
+        row["k"] = codes                              # SKUs and part numbers for the shop Search box
     if prices:
         low = min(prices)
         row["p"] = low[0]
