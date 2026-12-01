@@ -174,8 +174,9 @@ window.LCM_VEH = {"groups":[{"n":"Series","t":["Series & Lightweight"],"v":[["Se
       if (skip !== 'vo' && st.vo && (it.vo || []).indexOf(st.vo) < 0) return false;
       if (skip !== 'sale' && st.sale && !it.w) return false;   /* ?sale=1: only products with a was-price (20 Oct 2026) */
       if (st.s) {
-        var hay = (it.t + ' ' + (it.b || []).join(' ')).toLowerCase();
-        if (!st.s.toLowerCase().split(/\s+/).every(function (w) { return !w || hay.indexOf(w) >= 0; })) return false;
+        var hay = (it.t + ' ' + (it.b || []).join(' ') + ' ' + (it.k || '')).toLowerCase();   /* it.k = SKUs and part numbers (1 Dec 2026) */
+        var hayk = (it.k || '').toLowerCase().replace(/[^a-z0-9 ]/g, '');   /* part numbers typed with or without - _ / spaces */
+        if (!st.s.toLowerCase().split(/\s+/).every(function (w) { var sw = w.replace(/[^a-z0-9]/g, ''); return !w || hay.indexOf(w) >= 0 || (sw.length > 2 && hayk.indexOf(sw) >= 0); })) return false;
       }
       return true;
     }
