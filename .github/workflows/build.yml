@@ -19,6 +19,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write   # only for the backup copy push below (a job's own list replaces the top-level one)
     steps:
       - uses: actions/checkout@v4
 
@@ -44,6 +46,22 @@ jobs:
         run: |
           cp README.md site/README.md 2>/dev/null || true
           touch site/.nojekyll
+
+      # Backup copy of the shop list on a second network (jsDelivr), added 2 Dec 2026 (Jordan picked "Keep GitHub, add backup copy").
+      # The shop tries GitHub Pages first, then https://cdn.jsdelivr.net/gh/madmonky13/lcm-shop-index@data/index.json
+      # The data branch only ever holds this one file in one commit (force-pushed), so the repo doesn't grow.
+      # continue-on-error: a problem here can never stop the main shop list publishing.
+      - name: Backup copy for jsDelivr
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rm -rf /tmp/data && mkdir -p /tmp/data && cp site/index.json /tmp/data/ && cd /tmp/data
+          git init -q -b data
+          git -c user.name="lcm-shop-index bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" add index.json
+          git -c user.name="lcm-shop-index bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "Shop list $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -fq "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:data
+          curl -fsS "https://purge.jsdelivr.net/gh/${{ github.repository }}@data/index.json" >/dev/null || true
 
       - uses: actions/upload-pages-artifact@v3
         with:
