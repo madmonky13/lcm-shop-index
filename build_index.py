@@ -193,6 +193,14 @@ def categories(nested):
     return out
 
 
+def is_tour(it):
+    """Tour bookings (Service products tagged Tours, SKUs TOUR-...) stay out of the parts shop."""
+    if "Tours" in (it.get("tags") or []):
+        return True
+    vs = (it.get("structuredContent") or {}).get("variants") or it.get("variants") or []
+    return any(str(v.get("sku") or "").upper().startswith("TOUR-") for v in vs)
+
+
 def main():
     items, url, pages, first = [], f"{SITE}/store?format=json", 0, None
     while url and pages < 40:
@@ -215,6 +223,8 @@ def main():
         if it.get("id") in seen:
             continue
         seen.add(it.get("id"))
+        if is_tour(it):
+            continue                                  # 10 Dec 2026: tours are sold on /tours, not in the parts shop
         rows.append(item_row(it, n))
 
     cats = categories(((first or {}).get("nestedCategories") or {}).get("categories"))
